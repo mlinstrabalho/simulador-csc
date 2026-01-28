@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simuladores CSC | Mauricio Lins</title>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #EC0000;
+            --sidebar-bg: #1A1C1E;
+            --bg: #F0F2F5;
+            --text-main: #2C3E50;
+            --text-light: #7F8C8D;
+            --white: #FFFFFF;
+            --shadow: 0 4px 12px rgba(0,0,0,0.08);
+            --blue-liberado: #2980b9;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Open Sans', sans-serif; background-color: var(--bg); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        .sidebar { width: 240px; background: var(--sidebar-bg); padding: 25px 15px; display: flex; flex-direction: column; position: fixed; height: 100vh; z-index: 100; color: white; }
+        .logo { font-weight: 800; font-size: 1.2rem; color: #FFFFFF; margin-bottom: 35px; text-align: center; }
+        .logo span { color: var(--primary); }
+        .nav-menu { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .nav-btn { padding: 12px 15px; border: none; border-radius: 6px; background: rgba(255,255,255,0.05); cursor: pointer; text-align: left; font-weight: 600; color: #ADB5BD; transition: 0.3s; font-size: 0.85rem; }
+        .nav-btn.active { background: var(--primary); color: white; }
+        .btn-danger-sidebar { margin-top: 10px; background: #c0392b; color: white; font-size: 0.75rem; border: none; padding: 10px; border-radius: 6px; cursor: pointer; }
+        .sidebar-footer { padding: 15px 0; font-size: 9px; opacity: 0.6; text-align: center; }
+
+        .main-content { margin-left: 240px; flex: 1; padding: 30px; width: calc(100% - 240px); max-width: 1600px; }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+
+        .sim-card { background: white; border-radius: 12px; padding: 25px; box-shadow: var(--shadow); position: relative; }
+        .sim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .sim-input-group label { display: block; font-size: 10px; font-weight: 700; color: var(--text-light); margin-bottom: 6px; text-transform: uppercase; }
+        .sim-input-group input, .sim-display { width: 100%; height: 42px; padding: 0 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.95rem; outline: none; }
+        .sim-display { background: #fff1f1; color: var(--primary); font-weight: bold; display: flex; align-items: center; }
+        
+        .header-actions { position: absolute; top: 25px; right: 25px; display: flex; gap: 12px; }
+        .btn-action { border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 0.8rem; color: white; transition: 0.2s; }
+        .btn-pdf { background: var(--primary); }
+        .btn-save { background: #27ae60; }
+        .btn-limpar { background: #6c757d; padding: 0 20px; height: 42px; }
+        
+        .bulk-bar { background: #f8f9fa; padding: 18px; border-radius: 10px; margin-bottom: 25px; border: 1px solid #e9ecef; display: flex; align-items: flex-end; gap: 20px; }
+        .bulk-inputs { display: flex; gap: 12px; flex: 1; }
+
+        table.sim-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 15px; }
+        table.sim-table th { background: var(--sidebar-bg); color: white; padding: 10px 5px; border: 1px solid #333; text-transform: uppercase; font-size: 11px; }
+        table.sim-table td { padding: 8px 5px; border: 1px solid #eee; text-align: center; }
+        
+        .input-taxa { width: 65px !important; text-align: center; padding: 4px !important; height: 28px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9rem; font-weight: 600; }
+        .hide-col { display: none; }
+        .header-c1 { background: #2c3e50 !important; }
+        .header-c2 { background: #34495e !important; }
+        .header-c3 { background: #455a64 !important; }
+        
+        /* Estilos de Células Específicas */
+        .col-total-rep { font-weight: 700; color: #000; }
+        .col-parc-rep { font-weight: 700; color: var(--primary); }
+        .col-liberado { font-weight: 700; color: var(--blue-liberado); }
+        .col-ret-preto { color: #000; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo">Simuladores <span>CSC</span></div>
+        <div class="nav-menu">
+            <button class="nav-btn active" id="btn-repasse" onclick="switchTab('repasse')">📊 Simulador Repasse</button>
+            <button class="nav-btn" id="btn-padrao" onclick="switchTab('padrao')">📝 Simulador Padrão</button>
+        </div>
+        <button class="btn-danger-sidebar" onclick="apagarMemoriaTotal()">🗑️ Apagar Taxas Salvas</button>
+        <div class="sidebar-footer">© 2026 Mauricio Lins | v8.5</div>
+    </div>
+
+    <div class="main-content">
+        
+        <div id="view-repasse" class="view-section active">
+            <div class="sim-card">
+                <h2 style="margin-bottom: 20px; color: var(--primary); font-size: 1.4rem;">📊 Simulador Repasse</h2>
+                <div class="header-actions">
+                    <button class="btn-action btn-save" onclick="confirmarSalvamento()">💾 SALVAR TAXAS DO MÊS</button>
+                    <button class="btn-action btn-pdf" onclick="exportarPDF('repasse')">GERAR PDF SIMULAÇÃO</button>
+                </div>
+
+                <div class="sim-grid">
+                    <div class="sim-input-group"><label>Valor Venda</label><input type="text" id="sr-venda" value="R$ 100.000,00" onkeyup="mascaraMoeda(this); simularRepasse()"></div>
+                    <div class="sim-input-group"><label>Entrada</label><input type="text" id="sr-entrada" value="R$ 0,00" onkeyup="mascaraMoeda(this); simularRepasse()"></div>
+                    <div class="sim-input-group"><label>Financiar</label><div id="sr-finan" class="sim-display">R$ 100.000,00</div></div>
+                    <div class="sim-input-group"><label>Carência 1</label><input type="number" id="sr-car1" value="30" oninput="simularRepasse()"></div>
+                    <div class="sim-input-group"><label>Carência 2</label><input type="number" id="sr-car2" placeholder="Min. 30" oninput="simularRepasse()"></div>
+                    <div class="sim-input-group"><label>Carência 3</label><input type="number" id="sr-car3" placeholder="Min. 30" oninput="simularRepasse()"></div>
+                </div>
+
+                <div class="bulk-bar">
+                    <div style="flex: 1;">
+                        <p style="font-size: 11px; font-weight: 800; color: var(--primary); margin-bottom: 8px; text-transform: uppercase;">⚡ Preenchimento Rápido</p>
+                        <div class="bulk-inputs">
+                            <div class="sim-input-group"><label>1-6x (%)</label><input type="number" step="0.01" id="bulk-sr-1-6" placeholder="%" oninput="aplicarLote('sr', 1, 6, this.value)"></div>
+                            <div class="sim-input-group"><label>7-12x (%)</label><input type="number" step="0.01" id="bulk-sr-7-12" placeholder="%" oninput="aplicarLote('sr', 7, 12, this.value)"></div>
+                            <div class="sim-input-group"><label>13-24x (%)</label><input type="number" step="0.01" id="bulk-sr-13-24" placeholder="%" oninput="aplicarLote('sr', 13, 24, this.value)"></div>
+                        </div>
+                    </div>
+                    <button class="btn-action btn-limpar" onclick="limparSimulador('sr')">LIMPAR TELA</button>
+                </div>
+
+                <table class="sim-table" id="table-repasse">
+                    <thead>
+                        <tr>
+                            <th rowspan="2">Prazo</th><th rowspan="2">Taxa %</th>
+                            <th colspan="3" class="header-c1" id="h-sr-c1">30 D</th>
+                            <th colspan="3" class="header-c2 col-sr-2 hide-col" id="h-sr-c2">C2</th>
+                            <th colspan="3" class="header-c3 col-sr-3 hide-col" id="h-sr-c3">C3</th>
+                            <th rowspan="2">Liberado</th>
+                        </tr>
+                        <tr>
+                            <th class="header-c1">Total c/ Rep.</th><th class="header-c1">Parcela</th><th class="header-c1">Ret. %</th>
+                            <th class="header-c2 col-sr-2 hide-col">Total c/ Rep.</th><th class="header-c2 col-sr-2 hide-col">Parcela</th><th class="header-c2 col-sr-2 hide-col">Ret. %</th>
+                            <th class="header-c3 col-sr-3 hide-col">Total c/ Rep.</th><th class="header-c3 col-sr-3 hide-col">Parcela</th><th class="header-c3 col-sr-3 hide-col">Ret. %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="res-repasse"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="view-padrao" class="view-section">
+            <div class="sim-card">
+                <h2 style="margin-bottom: 20px; color: var(--primary); font-size: 1.4rem;">📝 Simulador Padrão</h2>
+                <div class="header-actions">
+                    <button class="btn-action btn-save" onclick="confirmarSalvamento()">💾 SALVAR TAXAS DO MÊS</button>
+                    <button class="btn-action btn-pdf" onclick="exportarPDF('padrao')">GERAR PDF SIMULAÇÃO</button>
+                </div>
+
+                <div class="sim-grid">
+                    <div class="sim-input-group"><label>Valor Venda</label><input type="text" id="sp-venda" value="R$ 100.000,00" onkeyup="mascaraMoeda(this); simularPadrao()"></div>
+                    <div class="sim-input-group"><label>Entrada</label><input type="text" id="sp-entrada" value="R$ 0,00" onkeyup="mascaraMoeda(this); simularPadrao()"></div>
+                    <div class="sim-input-group"><label>Financiar</label><div id="sp-finan" class="sim-display">R$ 100.000,00</div></div>
+                    <div class="sim-input-group"><label>Carência 1</label><input type="number" id="sp-car1" value="30" oninput="simularPadrao()"></div>
+                    <div class="sim-input-group"><label>Carência 2</label><input type="number" id="sp-car2" placeholder="Min. 30" oninput="simularPadrao()"></div>
+                    <div class="sim-input-group"><label>Carência 3</label><input type="number" id="sp-car3" placeholder="Min. 30" oninput="simularPadrao()"></div>
+                </div>
+
+                <div class="bulk-bar">
+                    <div style="flex: 1;">
+                        <p style="font-size: 11px; font-weight: 800; color: var(--primary); margin-bottom: 8px; text-transform: uppercase;">⚡ Preenchimento Rápido</p>
+                        <div class="bulk-inputs">
+                            <div class="sim-input-group"><label>1-6x (%)</label><input type="number" step="0.01" id="bulk-sp-1-6" placeholder="%" oninput="aplicarLote('sp', 1, 6, this.value)"></div>
+                            <div class="sim-input-group"><label>7-12x (%)</label><input type="number" step="0.01" id="bulk-sp-7-12" placeholder="%" oninput="aplicarLote('sp', 7, 12, this.value)"></div>
+                            <div class="sim-input-group"><label>13-24x (%)</label><input type="number" step="0.01" id="bulk-sp-13-24" placeholder="%" oninput="aplicarLote('sp', 13, 24, this.value)"></div>
+                        </div>
+                    </div>
+                    <button class="btn-action btn-limpar" onclick="limparSimulador('sp')">LIMPAR TELA</button>
+                </div>
+
+                <table class="sim-table" id="table-padrao">
+                    <thead>
+                        <tr>
+                            <th rowspan="2">Prazo</th><th rowspan="2">Taxa %</th><th rowspan="2">Parcela Fixa</th>
+                            <th colspan="3" class="header-c1" id="h-sp-c1">30 D</th>
+                            <th colspan="3" class="header-c2 col-sp-2 hide-col" id="h-sp-c2">C2</th>
+                            <th colspan="3" class="header-c3 col-sp-3 hide-col" id="h-sp-c3">C3</th>
+                        </tr>
+                        <tr>
+                            <th class="header-c1">Coef.</th><th class="header-c1">Ret. %</th><th class="header-c1">Liberado</th>
+                            <th class="header-c2 col-sp-2 hide-col">Coef.</th><th class="header-c2 col-sp-2 hide-col">Ret. %</th><th class="header-c2 col-sp-2 hide-col">Liberado</th>
+                            <th class="header-c3 col-sp-3 hide-col">Coef.</th><th class="header-c3 col-sp-3 hide-col">Ret. %</th><th class="header-c3 col-sp-3 hide-col">Liberado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="res-padrao"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+const formatador = {minimumFractionDigits:2, maximumFractionDigits:2};
+
+window.onload = () => { initGrids(); loadSavedData(); simularRepasse(); simularPadrao(); };
+
+function initGrids() {
+    let htmlR = "", htmlP = "";
+    for (let g=1; g<=24; g++) {
+        htmlR += `<tr>
+            <td><b>${g}x</b></td>
+            <td><input type="number" step="0.001" value="" id="tx-sr-${g}" class="input-taxa" oninput="simularRepasse()"></td>
+            <td id="t1-sr-${g}" class="col-total-rep">-</td><td id="p1-sr-${g}" class="col-parc-rep">-</td><td id="r1-sr-${g}">-</td>
+            <td id="t2-sr-${g}" class="col-sr-2 hide-col col-total-rep">-</td><td id="p2-sr-${g}" class="col-sr-2 hide-col col-parc-rep">-</td><td id="r2-sr-${g}" class="col-sr-2 hide-col">-</td>
+            <td id="t3-sr-${g}" class="col-sr-3 hide-col col-total-rep">-</td><td id="p3-sr-${g}" class="col-sr-3 hide-col col-parc-rep">-</td><td id="r3-sr-${g}" class="col-sr-3 hide-col">-</td>
+            <td id="l-sr-${g}" class="col-liberado">-</td>
+        </tr>`;
+        htmlP += `<tr>
+            <td><b>${g}x</b></td>
+            <td><input type="number" step="0.001" value="" id="tx-sp-${g}" class="input-taxa" oninput="simularPadrao()"></td>
+            <td id="pfix-sp-${g}" style="font-weight:700; color:#000;">-</td>
+            <td id="c1-sp-${g}">-</td><td id="r1-sp-${g}" class="col-ret-preto">-</td><td id="l1-sp-${g}" class="col-liberado">-</td>
+            <td id="c2-sp-${g}" class="col-sp-2 hide-col">-</td><td id="r2-sp-${g}" class="col-sp-2 hide-col col-ret-preto">-</td><td id="l2-sp-${g}" class="col-sp-2 hide-col col-liberado">-</td>
+            <td id="c3-sp-${g}" class="col-sp-3 hide-col">-</td><td id="r3-sp-${g}" class="col-sp-3 hide-col col-ret-preto">-</td><td id="l3-sp-${g}" class="col-sp-3 hide-col col-liberado">-</td>
+        </tr>`;
+    }
+    document.getElementById('res-repasse').innerHTML = htmlR;
+    document.getElementById('res-padrao').innerHTML = htmlP;
+}
+
+function saveData() {
+    const data = { sr: {}, sp: {}, bulk_sr: {}, bulk_sp: {} };
+    for (let k=1; k<=24; k++) {
+        data.sr[k] = document.getElementById(`tx-sr-${k}`).value;
+        data.sp[k] = document.getElementById(`tx-sp-${k}`).value;
+    }
+    ['1-6', '7-12', '13-24'].forEach(range => {
+        data.bulk_sr[range] = document.getElementById(`bulk-sr-${range}`).value;
+        data.bulk_sp[range] = document.getElementById(`bulk-sp-${range}`).value;
+    });
+    localStorage.setItem('csc_sim_taxas_v2', JSON.stringify(data));
+}
+
+function loadSavedData() {
+    const saved = localStorage.getItem('csc_sim_taxas_v2');
+    if (!saved) return;
+    const data = JSON.parse(saved);
+    for (let k=1; k<=24; k++) {
+        if(data.sr[k]) document.getElementById(`tx-sr-${k}`).value = data.sr[k];
+        if(data.sp[k]) document.getElementById(`tx-sp-${k}`).value = data.sp[k];
+    }
+    ['1-6', '7-12', '13-24'].forEach(range => {
+        if(data.bulk_sr && data.bulk_sr[range]) document.getElementById(`bulk-sr-${range}`).value = data.bulk_sr[range];
+        if(data.bulk_sp && data.bulk_sp[range]) document.getElementById(`bulk-sp-${range}`).value = data.bulk_sp[range];
+    });
+}
+
+function confirmarSalvamento() { saveData(); alert("✅ Taxas gravadas com sucesso!"); }
+function apagarMemoriaTotal() { if(confirm("⚠️ Deseja apagar todas as taxas salvas?")) { localStorage.removeItem('csc_sim_taxas_v2'); location.reload(); } }
+
+function calcCoef(tx, prazo, car) {
+    if (!tx || tx <= 0 || car < 30) return 0;
+    tx = tx / 100;
+    return (tx / (1 - Math.pow(1 + tx, -prazo))) * Math.pow(1 + tx, (car - 30) / 30);
+}
+
+function simularRepasse() {
+    const f = pNum(document.getElementById('sr-venda').value) - pNum(document.getElementById('sr-entrada').value);
+    const cars = [parseInt(document.getElementById('sr-car1').value)||0, parseInt(document.getElementById('sr-car2').value)||0, parseInt(document.getElementById('sr-car3').value)||0];
+    document.getElementById('sr-finan').innerText = f.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+    cars.forEach((c, i) => {
+        const n = i+1; const show = (n===1) || (c>=30);
+        document.querySelectorAll(`.col-sr-${n}`).forEach(el => el.classList.toggle('hide-col', !show));
+        document.getElementById(`h-sr-c${n}`).innerText = c + " D";
+    });
+    for (let g=1; g<=24; g++) {
+        const inputVal = document.getElementById(`tx-sr-${g}`).value;
+        const tx = parseFloat(inputVal);
+        cars.forEach((c, i) => {
+            const n = i+1;
+            const resT = document.getElementById(`t${n}-sr-${g}`);
+            const resP = document.getElementById(`p${n}-sr-${g}`);
+            const resR = document.getElementById(`r${n}-sr-${g}`);
+            if (!inputVal || isNaN(tx)) { resT.innerText = "-"; resP.innerText = "-"; resR.innerText = "-"; } 
+            else if(n===1 || c>=30) {
+                const d = calcCoef(tx, g, c);
+                const vTotal = f * d * g;
+                resT.innerText = vTotal.toLocaleString('pt-BR', formatador);
+                resP.innerText = (vTotal/g).toLocaleString('pt-BR', formatador);
+                resR.innerText = ((g===1 ? (1-(1/d)) : (1-(1/(d*g)))) * 100).toFixed(2) + "%";
+            }
+        });
+        document.getElementById(`l-sr-${g}`).innerText = f.toLocaleString('pt-BR', formatador);
+    }
+}
+
+function simularPadrao() {
+    const f = pNum(document.getElementById('sp-venda').value) - pNum(document.getElementById('sp-entrada').value);
+    const cars = [parseInt(document.getElementById('sp-car1').value)||0, parseInt(document.getElementById('sp-car2').value)||0, parseInt(document.getElementById('sp-car3').value)||0];
+    document.getElementById('sp-finan').innerText = f.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+    cars.forEach((c, i) => {
+        const n = i+1; const show = (n===1) || (c>=30);
+        document.querySelectorAll(`.col-sp-${n}`).forEach(el => el.classList.toggle('hide-col', !show));
+        document.getElementById(`h-sp-c${n}`).innerText = c + " D";
+    });
+    for (let g=1; g<=24; g++) {
+        const inputVal = document.getElementById(`tx-sp-${g}`).value;
+        const tx = parseFloat(inputVal);
+        document.getElementById(`pfix-sp-${g}`).innerText = (f/g).toLocaleString('pt-BR', formatador);
+        cars.forEach((c, i) => {
+            const n = i+1;
+            const resC = document.getElementById(`c${n}-sp-${g}`);
+            const resR = document.getElementById(`r${n}-sp-${g}`);
+            const resL = document.getElementById(`l${n}-sp-${g}`);
+            if (!inputVal || isNaN(tx)) { resC.innerText = "-"; resR.innerText = "-"; resL.innerText = "-"; } 
+            else if(n===1 || c>=30) {
+                const d = calcCoef(tx, g, c);
+                const ret = (g === 1) ? (1 - (1 / d)) * 100 : (1 - (1 / (d * g))) * 100;
+                resC.innerText = d.toFixed(5);
+                resR.innerText = ret.toFixed(2) + "%";
+                resL.innerText = (f * (1 - (ret/100))).toLocaleString('pt-BR', formatador);
+            }
+        });
+    }
+}
+
+function aplicarLote(pre, i, f, v) { for (let k=i; k<=f; k++) { let el = document.getElementById(`tx-${pre}-${k}`); if(el) el.value = v; } pre === 'sr' ? simularRepasse() : simularPadrao(); }
+function limparSimulador(pre) { for (let k=1; k<=24; k++) { document.getElementById(`tx-${pre}-${k}`).value = ""; } ['1-6', '7-12', '13-24'].forEach(r => { document.getElementById(`bulk-${pre}-${r}`).value = ""; }); pre === 'sr' ? simularRepasse() : simularPadrao(); }
+function mascaraMoeda(i) { let v = i.value.replace(/\D/g,''); v = (v/100).toFixed(2).replace(".",",").replace(/(\d)(\d{3})(\d{3}),/g,"$1.$2.$3,").replace(/(\d)(\d{3}),/g,"$1.$2,"); i.value = "R$ " + v; }
+function pNum(s) { return parseFloat(s.replace(/\D/g,''))/100 || 0; }
+function switchTab(t) { document.querySelectorAll('.view-section, .nav-btn').forEach(el => el.classList.remove('active')); document.getElementById('view-' + t).classList.add('active'); document.getElementById('btn-' + t).classList.add('active'); }
+
+function exportarPDF(tipo) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('l', 'mm', 'a4');
+    const width = doc.internal.pageSize.getWidth();
+    
+    doc.setFillColor(26, 28, 30); doc.rect(0, 0, width, 25, 'F');
+    doc.setFillColor(236, 0, 0); doc.rect(10, 8, 5, 10, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFontSize(16); doc.setFont("helvetica", "bold");
+    doc.text(tipo === 'repasse' ? "SIMULAÇÃO DE REPASSE CSC" : "SIMULAÇÃO PADRÃO CSC", 20, 16);
+    
+    const venda = document.getElementById(`${tipo === 'repasse' ? 'sr' : 'sp'}-venda`).value;
+    const finan = document.getElementById(`${tipo === 'repasse' ? 'sr' : 'sp'}-finan`).innerText;
+    doc.setTextColor(44, 62, 80); doc.setFontSize(10);
+    doc.text(`Venda: ${venda}  |  Financiar: ${finan}`, 14, 35);
+
+    const car1 = document.getElementById(`h-${tipo === 'repasse' ? 'sr' : 'sp'}-c1`).innerText;
+    const car2 = document.getElementById(`h-${tipo === 'repasse' ? 'sr' : 'sp'}-c2`).innerText;
+    const car3 = document.getElementById(`h-${tipo === 'repasse' ? 'sr' : 'sp'}-c3`).innerText;
+
+    const tableId = tipo === 'repasse' ? 'table-repasse' : 'table-padrao';
+    const bodyData = [];
+    const rows = document.querySelectorAll(`#${tableId} tbody tr`);
+    
+    rows.forEach(tr => {
+        const rowData = [];
+        tr.querySelectorAll('td').forEach((td, idx) => {
+            if(idx === 1) rowData.push(td.querySelector('input').value + "%");
+            else rowData.push(td.innerText);
+        });
+        bodyData.push(rowData);
+    });
+
+    const headers = tipo === 'repasse' ? 
+        [['Prazo', 'Taxa %', `Total ${car1}`, `Parc ${car1}`, 'Ret %', `Total ${car2}`, `Parc ${car2}`, 'Ret %', `Total ${car3}`, `Parc ${car3}`, 'Ret %', 'Liberado']] :
+        [['Prazo', 'Taxa %', 'Parc Fixa', `Coef ${car1}`, 'Ret %', `Lib ${car1}`, `Coef ${car2}`, 'Ret %', `Lib ${car2}`, `Coef ${car3}`, 'Ret %', `Lib ${car3}`]];
+
+    doc.autoTable({ 
+        head: headers, body: bodyData, startY: 40, theme: 'grid', styles: { fontSize: 6.5, halign: 'center' },
+        headStyles: { fillColor: [26, 28, 30] },
+        didParseCell: function(data) {
+            if(data.section !== 'body' || data.cell.raw === "-") return;
+            if(tipo === 'repasse') {
+                if([2, 5, 8].includes(data.column.index)) { data.cell.styles.textColor = [0, 0, 0]; data.cell.styles.fontStyle = 'bold'; }
+                if([3, 6, 9].includes(data.column.index)) { data.cell.styles.textColor = [236, 0, 0]; data.cell.styles.fontStyle = 'bold'; }
+                if(data.column.index === 11) { data.cell.styles.textColor = [41, 128, 185]; data.cell.styles.fontStyle = 'bold'; }
+            } else {
+                if(data.column.index === 2) { data.cell.styles.textColor = [0, 0, 0]; data.cell.styles.fontStyle = 'bold'; }
+                if([5, 8, 11].includes(data.column.index)) { data.cell.styles.textColor = [41, 128, 185]; data.cell.styles.fontStyle = 'bold'; }
+            }
+        }
+    });
+    doc.save(`CSC_Simulacao_${tipo}.pdf`);
+}
+</script>
+</body>
+</html>
